@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -79,6 +80,20 @@ export async function installPackedPackage(prefix = 'node-network-devtools-pack-
   }
 
   return { root, packageDirectory, manifest, tarball }
+}
+
+export function loadControllerWebSocket(installation) {
+  const require = createRequire(join(installation.root, 'consumer.cjs'))
+  // A native addon loaded by the controller locks its DLL until process exit
+  // on Windows. Only the CDP client needs this override during ws initialization.
+  const previous = process.env.WS_NO_BUFFER_UTIL
+  try {
+    process.env.WS_NO_BUFFER_UTIL = '1'
+    return require('ws')
+  } finally {
+    if (previous === undefined) delete process.env.WS_NO_BUFFER_UTIL
+    else process.env.WS_NO_BUFFER_UTIL = previous
+  }
 }
 
 export async function removePackedInstallation(installation) {

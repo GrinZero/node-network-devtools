@@ -41,7 +41,8 @@ await registration.dispose()
 
 ## `devtools`
 
-- `open`：库注册完成后是否显式打开返回的 target，默认为 `false`。
+- `open` 控制库注册完成后是否打开 DevTools，默认为 `true`。
+  CLI 用 `--open` 控制自动打开。
 
 后端不会持有或结束由此打开的浏览器进程。
 

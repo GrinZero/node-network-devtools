@@ -157,7 +157,8 @@ Mode semantics:
 
 - [x] `nnd dev app.js` starts a Native-capable target with no source edit.
 - [x] `nnd dev --open app.js` explicitly opens the returned target URL.
-- [x] Library usage does not open a browser by default.
+- [x] Library calls preserve V1 automatic opening. Set `devtools.open: false`
+      for manual attachment.
 - [x] Ready output contains mode, target, capabilities, and fallback reason.
 - [x] Diagnostics use stable codes and provide actionable hints.
 - [x] Repeated registration is idempotent for equal configuration and rejects

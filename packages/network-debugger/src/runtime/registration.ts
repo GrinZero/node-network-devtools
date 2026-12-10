@@ -91,7 +91,20 @@ export function createRegistrationHandle(options: RegistrationHandleOptions): Re
           updateStatus({ state: 'failed', mode: session.kind, error })
         }
       })
-      if (options.openOnReady) await options.openTarget(session.target)
+      if (options.openOnReady && !disposePromise) {
+        try {
+          await options.openTarget(session.target)
+        } catch (error) {
+          const diagnostic: Diagnostic = {
+            code: 'NND_FRONTEND_OPEN_FAILED',
+            level: 'warn',
+            message: error instanceof Error ? error.message : String(error),
+            hint: 'Open the DevTools frontend URL in Chrome manually.'
+          }
+          info.diagnostics = [...info.diagnostics, diagnostic]
+          emit({ type: 'diagnostic', diagnostic })
+        }
+      }
       return info
     },
     (error) => {

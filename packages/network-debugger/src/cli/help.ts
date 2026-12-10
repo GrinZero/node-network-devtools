@@ -6,7 +6,7 @@ Usage:
   nnd replay [--dry-run] [--json] [--timeout <ms>] <session-dir|har-file>
 
 Dev options:
-  --open                    Open DevTools when the Inspector target appears
+  --open                    Ask the system to open the printed DevTools URL
   --no-wait                 Start the application immediately (default: wait)
   --watch                   Restart the application when files change
   --runner <node|tsx>       Select the application runner (default: node)
@@ -26,6 +26,6 @@ Configuration precedence:
   explicit CLI > NND_* environment > config file > defaults
 
 By default, Native/Auto targets pause before the application entry runs. Attach
-a debugger to the printed Inspector URL, pass --open to attach automatically,
-or pass --no-wait to run immediately. Forced Legacy mode never starts Inspector.
+a debugger by pasting the printed DevTools URL into Chrome, or pass --no-wait
+to run immediately. Forced Legacy mode starts the application without pausing.
 `

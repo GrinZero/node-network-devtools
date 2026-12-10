@@ -14,7 +14,7 @@ import {
 import { NND_PRELOAD_CONFIG_ENV, serializePreloadConfig, type ResolvedNndConfig } from '../config'
 import type { DevtoolsTarget } from '../adapters/types'
 import { NND_PRELOAD_REPORT_ENV, NND_READY_PREFIX } from '../preload'
-import { openDevtoolsTarget } from '../target/frontend-launcher'
+import { getDevtoolsFrontendUrl, openDevtoolsTarget } from '../target/frontend-launcher'
 import { NndCliError, formatCliError } from './errors'
 
 export interface DevCommand {
@@ -126,13 +126,8 @@ export interface RunDevDependencies {
   spawn?: (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess
   stderr?: Pick<Writable, 'write'>
   signals?: SignalSource
-  openInspector?: (inspectorUrl: string) => Promise<void>
+  discoverTarget?: (inspectorUrl: string) => Promise<DevtoolsTarget>
   openTarget?: (target: DevtoolsTarget) => Promise<void>
-}
-
-async function defaultOpenInspector(inspectorUrl: string): Promise<void> {
-  const target = await discoverInspectorTarget(inspectorUrl)
-  await openDevtoolsTarget(target)
 }
 
 /** Extracts complete Inspector WebSocket URLs even when stderr arrives in chunks. */
@@ -208,11 +203,11 @@ export function runDevCommand(
   const spawn = dependencies.spawn ?? nodeSpawn
   const stderr = dependencies.stderr ?? process.stderr
   const signals = dependencies.signals ?? process
-  const openInspector = dependencies.openInspector ?? defaultOpenInspector
+  const discoverTarget = dependencies.discoverTarget ?? discoverInspectorTarget
   const openTarget = dependencies.openTarget ?? openDevtoolsTarget
-  if (command.wait && !command.open) {
+  if (command.wait) {
     stderr.write(
-      '[nnd:NND_WAITING_FOR_FRONTEND] Application entry is paused; attach to the Inspector URL or rerun with --open/--no-wait.\n'
+      '[nnd:NND_WAITING_FOR_FRONTEND] Application entry is paused until DevTools connects.\n'
     )
   }
   let child: ChildProcess
@@ -238,9 +233,8 @@ export function runDevCommand(
     const urlParser = new InspectorUrlParser()
     const readyParser = new ReadyMessageParser()
     let requestedSignal: SupportedSignal | undefined
-    let frontendError = false
     let settled = false
-    const openedTargets = new Set<string>()
+    const reportedTargets = new Set<string>()
 
     const signalListeners = new Map<SupportedSignal, () => void>()
     const cleanup = () => {
@@ -268,36 +262,41 @@ export function runDevCommand(
       stderr.write(text)
       const inspectorUrls = urlParser.push(text)
       const readyMessages = readyParser.push(text)
-      if (!command.open) return
 
-      const open = (key: string, action: () => Promise<void>) => {
-        if (openedTargets.has(key)) return
-        openedTargets.add(key)
-        void action().catch((error) => {
-          frontendError = true
+      const reportTarget = async (
+        key: string,
+        getTarget: () => DevtoolsTarget | Promise<DevtoolsTarget>
+      ) => {
+        if (reportedTargets.has(key)) return
+        reportedTargets.add(key)
+        try {
+          const descriptor = await getTarget()
+          const url = getDevtoolsFrontendUrl(descriptor)
+          if (url) stderr.write(`[nnd] Paste this URL into Chrome: ${url}\n`)
+          if (command.open) await openTarget(descriptor)
+        } catch (error) {
           stderr.write(
             `${formatCliError(
               new NndCliError(
                 'NND_CLI_FRONTEND_OPEN_FAILED',
-                `Unable to open DevTools for ${key}.`,
+                `DevTools setup failed for ${key}. Use the printed URL or chrome://inspect/#devices.`,
                 { target: key },
                 error
               )
             )}\n`
           )
-          child.kill('SIGTERM')
-        })
+        }
       }
 
       // A waiting Native/Auto process must first be attached so preload can
       // execute. No-wait and Legacy modes wait for the authoritative ready target.
       if (command.wait) {
         for (const inspectorUrl of inspectorUrls) {
-          open(inspectorUrl, () => openInspector(inspectorUrl))
+          void reportTarget(inspectorUrl, () => discoverTarget(inspectorUrl))
         }
       }
       for (const ready of readyMessages) {
-        open(ready.target.webSocketDebuggerUrl, () => openTarget(ready.target))
+        void reportTarget(ready.target.webSocketDebuggerUrl, () => ready.target)
       }
     })
 
@@ -315,7 +314,6 @@ export function runDevCommand(
     })
     child.once('exit', (code, signal) => {
       settle(() => {
-        if (frontendError) return resolvePromise(1)
         if (typeof code === 'number') return resolvePromise(code)
         if (requestedSignal) return resolvePromise(SIGNAL_EXIT_CODES[requestedSignal])
         if (signal && signal in SIGNAL_EXIT_CODES) {

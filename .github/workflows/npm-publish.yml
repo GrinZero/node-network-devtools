@@ -28,15 +28,16 @@ jobs:
       contents: read
       id-token: write
     steps:
-      # npm trusted publishing requires npm >=11.5.1 and Node >=22.14. The
-      # official configuration is OIDC-first; NPM_TOKEN remains a migration
-      # fallback but cannot bypass the reusable quality dependency above.
+      # npm Trusted Publishing (OIDC) requires npm >=11.5.1 and Node >=22.14.
+      # Omit setup-node's registry-url and NODE_AUTH_TOKEN so no empty or stale
+      # _authToken in .npmrc interferes with OIDC token exchange.
       # https://docs.npmjs.com/trusted-publishers/
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org/
-      - run: npm install --global npm@11
+      - run: |
+          npm install --global npm@11
+          npm --version
       - uses: actions/download-artifact@v4
         with:
           name: ${{ needs.quality.outputs.package_artifact_name }}
@@ -54,8 +55,7 @@ jobs:
           echo "$EXPECTED_SHA256  $tarball" | sha256sum --check --strict
           package_version="$(tar -xOf "$tarball" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
           test "${EXPECTED_TAG#v}" = "$package_version"
-      - name: Publish with OIDC provenance (or NPM_TOKEN fallback)
+      - name: Publish with npm Trusted Publishing (OIDC + provenance)
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TARBALL: ${{ runner.temp }}/npm-package/${{ needs.quality.outputs.package_tarball_name }}
         run: npm publish "$TARBALL" --access public --provenance

@@ -277,13 +277,13 @@ describe('dev child lifecycle', () => {
 
   it('opens the preliminary waiting target once, then a different fallback ready target', async () => {
     const child = fakeChild()
-    const openInspector = vi.fn(async () => undefined)
+    const discoverTarget = vi.fn(async (url: string) => target(url))
     const openTarget = vi.fn(async () => undefined)
     const result = runDevCommand(command({ open: true, wait: true }), {
       spawn: vi.fn(() => child),
       stderr: { write: vi.fn(() => true) },
       signals: new EventEmitter(),
-      openInspector,
+      discoverTarget,
       openTarget
     })
     const nativeUrl = 'ws://127.0.0.1:1234/native'
@@ -307,9 +307,9 @@ describe('dev child lifecycle', () => {
     )
 
     await Promise.resolve()
-    expect(openInspector).toHaveBeenCalledTimes(1)
-    expect(openInspector).toHaveBeenCalledWith(nativeUrl)
-    expect(openTarget).toHaveBeenCalledTimes(1)
+    expect(discoverTarget).toHaveBeenCalledExactlyOnceWith(nativeUrl)
+    expect(openTarget).toHaveBeenCalledTimes(2)
+    expect(openTarget).toHaveBeenCalledWith(target(nativeUrl))
     expect(openTarget).toHaveBeenCalledWith(legacyTarget)
     child.emit('exit', 0, null)
     await expect(result).resolves.toBe(0)
@@ -317,13 +317,13 @@ describe('dev child lifecycle', () => {
 
   it('opens only the authoritative ready target in Legacy/no-wait mode', async () => {
     const child = fakeChild()
-    const openInspector = vi.fn(async () => undefined)
+    const discoverTarget = vi.fn(async (url: string) => target(url))
     const openTarget = vi.fn(async () => undefined)
     const result = runDevCommand(command({ open: true, wait: false }), {
       spawn: vi.fn(() => child),
       stderr: { write: vi.fn(() => true) },
       signals: new EventEmitter(),
-      openInspector,
+      discoverTarget,
       openTarget
     })
     const readyTarget = target('ws://127.0.0.1:5271/legacy')
@@ -338,17 +338,18 @@ describe('dev child lifecycle', () => {
     )
     await Promise.resolve()
 
-    expect(openInspector).not.toHaveBeenCalled()
+    expect(discoverTarget).not.toHaveBeenCalled()
     expect(openTarget).toHaveBeenCalledWith(readyTarget)
     child.emit('exit', 0, null)
     await expect(result).resolves.toBe(0)
   })
 
-  it('returns one and terminates the child when frontend launch fails', async () => {
+  it('prints the frontend URL and allows manual attachment when launch fails', async () => {
     const child = fakeChild()
+    const stderr = { write: vi.fn(() => true) }
     const result = runDevCommand(command({ open: true, wait: false }), {
       spawn: vi.fn(() => child),
-      stderr: { write: vi.fn(() => true) },
+      stderr,
       signals: new EventEmitter(),
       openTarget: vi.fn(async () => {
         throw new Error('browser failed')
@@ -364,8 +365,12 @@ describe('dev child lifecycle', () => {
     )
     await Promise.resolve()
     await Promise.resolve()
-    expect(child.kill).toHaveBeenCalledWith('SIGTERM')
-    child.emit('exit', null, 'SIGTERM')
-    await expect(result).resolves.toBe(1)
+    expect(stderr.write).toHaveBeenCalledWith(expect.stringContaining('/bundled/inspector.html'))
+    expect(stderr.write).toHaveBeenCalledWith(
+      expect.stringContaining('NND_CLI_FRONTEND_OPEN_FAILED')
+    )
+    expect(child.kill).not.toHaveBeenCalled()
+    child.emit('exit', 0, null)
+    await expect(result).resolves.toBe(0)
   })
 })

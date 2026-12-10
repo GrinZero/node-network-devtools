@@ -40,6 +40,7 @@ function childIsRunning(child) {
 // continuing to operate normally; every other frontend error remains fatal.
 const EXPECTED_PROTOCOL_ERRORS = {
   native: [
+    /^Request Target\.(?:setAutoAttach|setDiscoverTargets|setRemoteLocations) failed\. .*"code":-32601/,
     /^Request Network\.(?:configureDurableMessages|setAttachDebugStack|setBlockedURLs|emulateNetworkConditionsByRule|overrideNetworkState|clearAcceptedEncodingsOverride) failed\./
   ],
   // Legacy owns its CDP implementation, so frontend compatibility errors are
@@ -236,7 +237,7 @@ export class ChromiumDevToolsFrontend {
     // frontend bundled in this binary. /devtools/ is complete; /bundled/ is
     // not a static asset root on this HTTP server.
     this.frontendUrl =
-      `http://${browserEndpoint.host}/devtools/js_app.html?experiments=true&v8only=true` +
+      `http://${browserEndpoint.host}/devtools/inspector.html?experiments=true&v8only=true` +
       `&ws=${inspectorSocket}&hl=en-US`
 
     const page = await withinTimeout(context.newPage(), 'Opening the Chromium page')

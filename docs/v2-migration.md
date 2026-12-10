@@ -1,14 +1,16 @@
 # Migrating to Node Network Devtools v2
 
-Version 2 separates runtime selection, network capture, CDP target ownership, and
-frontend launching. It keeps the callable v1 cleanup handle, but defaults and
-ownership rules are intentionally different.
+Install `node-network-devtools@2` in your app. Existing CommonJS and ES module
+imports, `register()` calls, and callable `unregister()` cleanup still work with
+your usual start command. If you switch to `nnd dev`, remove the application's
+`register()` call so the CLI can register the debugger at startup.
 
 ## Behavioral changes
 
-- `register()` no longer opens Chrome by default. Use `devtools.open: true`,
-  `registration.openDevtools()`, or `nnd dev --open`.
-- The project no longer starts, retains, navigates, or kills a Chrome process.
+- Library registration keeps V1’s automatic DevTools opening. Use
+  `devtools.open: false` for capture without browser opening. CLI users can pass
+  `nnd dev --open`. Automatic opening uses Google Chrome on macOS.
+- Chrome tabs remain open when the network debugger is disposed.
 - Legacy application-to-target traffic uses child-process IPC. Port 5270, its
   WebSocket bridge, lock file, and health ping no longer exist.
 - Native and Legacy are complete, mutually exclusive backends. One request is
@@ -22,14 +24,14 @@ ownership rules are intentionally different.
 
 ## Option mapping
 
-| v1 option          | v2 option              | Notes                                                |
-| ------------------ | ---------------------- | ---------------------------------------------------- |
-| `adapter`          | `mode`                 | `adapter` still works with a deprecation diagnostic. |
-| `requiredFeatures` | `requiredCapabilities` | Old name remains compatible.                         |
-| `autoOpenDevtool`  | `devtools.open`        | Default changed from implicit opening to `false`.    |
-| `serverPort`       | `legacy.serverPort`    | Default is now `0`.                                  |
-| `intercept`        | `legacy.intercept`     | Hooks are installed only when Legacy is selected.    |
-| `port`             | Remove                 | The old application bridge port is unused.           |
+| v1 option          | v2 option              | Notes                                                                                  |
+| ------------------ | ---------------------- | -------------------------------------------------------------------------------------- |
+| `adapter`          | `mode`                 | `adapter` still works with a deprecation diagnostic.                                   |
+| `requiredFeatures` | `requiredCapabilities` | Old name remains compatible.                                                           |
+| `autoOpenDevtool`  | `devtools.open`        | Library registration defaults to `true`.                                               |
+| `serverPort`       | `legacy.serverPort`    | Default is now `0`. The old option selects Legacy without an explicit mode.            |
+| `intercept`        | `legacy.intercept`     | Hooks are installed in Legacy. The old option selects Legacy without an explicit mode. |
+| `port`             | Remove                 | The old application bridge port is unused.                                             |
 
 Before:
 
@@ -45,7 +47,7 @@ After:
 
 ```ts
 const registration = register({
-  mode: 'auto',
+  mode: 'legacy',
   devtools: { open: true },
   legacy: {
     serverPort: 0,
@@ -54,7 +56,7 @@ const registration = register({
 })
 
 await registration.ready
-await registration.dispose()
+// Call await registration.dispose() during application shutdown.
 ```
 
 The old `unregister()` call remains valid, but `await registration.dispose()` is
@@ -102,14 +104,14 @@ use a maintained release.
 Instead of editing the application entry point, prefer:
 
 ```bash
-nnd dev --open src/server.js
-nnd dev --runner tsx src/server.ts -- --port 3000
-nnd doctor --json
+npx nnd dev src/server.js
+npx nnd dev --runner tsx src/server.ts -- --port 3000
+npx nnd doctor --json
 ```
 
 The CLI supplies the correct preloads and Native flag, supports wait/no-wait and
-watch behavior, forwards application arguments/signals, and prints the canonical
-target selected by the backend.
+watch behavior, forwards application arguments/signals, and prints the DevTools
+URL to paste into Chrome.
 
 ## Session, HAR, Replay, and Mock
 

@@ -6,11 +6,11 @@ The Chromium remote-debugging server hosts that exact build locally, and both Na
 smokes open:
 
 ```text
-http://<chromium-rdp-host>/devtools/js_app.html?experiments=true&v8only=true&ws=<target-host/path>&hl=en-US
+http://<chromium-rdp-host>/devtools/inspector.html?experiments=true&v8only=true&ws=<target-host/path>&hl=en-US
 ```
 
-The browser serves `/devtools/js_app.html`, its generated entrypoints, and model modules itself;
-there is no copied or third-party frontend. Chromium is launched with external networking disabled
+The browser serves `/devtools/inspector.html`, its generated entrypoints, and model modules itself.
+Chromium is launched with external networking disabled
 and the frontend, target, and origin all use bundled assets or `127.0.0.1`, so the test requires no
 internet access.
 The test also records frontend resource requests and WebSockets and fails if any use a non-loopback
@@ -42,7 +42,7 @@ returned only to their issuing connections while the official frontend also requ
 
 `chrome-devtools-frontend@1.0.1684555` was evaluated but cannot be served directly: its npm
 tarball contains TypeScript sources and `front_end/entrypoint_template.html`, but no generated
-`js_app.html`, JavaScript entrypoint, or generated CSS modules. Building it requires Chromium's
+`inspector.html`, JavaScript entrypoint, or generated CSS modules. Building it requires Chromium's
 GN/depot_tools toolchain. The Playwright Chromium bundle is therefore the reproducible runnable
 frontend pin for this test; an old third-party prebuilt package must not be substituted.
 
@@ -76,6 +76,6 @@ and both raw-client CDP journals on success. On failure both smokes attach the s
 plus target logs and the primary CDP NDJSON journal.
 
 The Chromium asset server has no `/favicon.ico`; that one exact local 404 is ignored. Known failures
-of optional Network commands not implemented by Node Native are allowlisted only for the Native
+of optional Network and Target commands missing from Node Inspector are allowlisted for the Native
 smoke. Legacy owns its CDP implementation and has no protocol-error allowlist. Every other frontend
 console error, page error, renderer crash, or non-loopback connection fails either smoke.

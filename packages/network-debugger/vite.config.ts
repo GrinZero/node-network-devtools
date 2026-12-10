@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => ({
         'node:fs',
         'node:fs/promises',
         'node:module',
+        'node:os',
         'node:path',
         'node:child_process',
         'node:assert',

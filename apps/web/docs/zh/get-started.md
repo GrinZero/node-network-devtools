@@ -2,7 +2,9 @@
 
 Node Network Devtools 是一款软集成了 Chrome Devtools 的网络调试工具。它提供了相当于浏览器的网络调试体验，并且非常容易接入。
 
-要求 Node.js `>=18.18`。
+这里介绍 V2，要求 Node.js `>=18.18`。已有 V1 项目可查看
+[V1 README](https://github.com/GrinZero/node-network-devtools/tree/v1.0.30#readme)
+或 [V1 到 V2 迁移指南](https://github.com/GrinZero/node-network-devtools/blob/main/docs/v2-migration.md)。
 
 ## 安装
 
@@ -11,36 +13,37 @@ Node Network Devtools 是一款软集成了 Chrome Devtools 的网络调试工�
 @tab pnpm
 
 ```bash:no-line-numbers
-pnpm add -D node-network-devtools
+pnpm add -D node-network-devtools@2
 ```
 
 @tab yarn
 
 ```bash:no-line-numbers
-yarn add -D node-network-devtools
+yarn add -D node-network-devtools@2
 ```
 
 @tab npm
 
 ```bash:no-line-numbers
-npm i -D node-network-devtools
+npm i -D node-network-devtools@2
 ```
 
 :::
 
 ## 使用
 
-推荐使用 CLI 零代码接入。`--open` 会在 Inspector 或 Legacy target 就绪后打开
-准确的调试地址；不传该参数时，CLI 只输出 target，浏览器进程仍由你管理。
+把应用入口传给 CLI 即可接入。将终端输出的 `inspector.html` 调试地址粘贴到
+Chrome 地址栏，切到 **Network（网络）**，然后在应用中触发一个出站请求。
 
 ```bash
-npx nnd dev --open src/app.js
-npx nnd dev --no-wait --runner tsx src/app.ts -- --port 3000
+npx nnd dev src/app.js
+npm install -D tsx
+npx nnd dev --runner tsx src/app.ts -- --port 3000
 npx nnd doctor --json
 ```
 
-Native/Auto 默认会先暂停应用，避免 DevTools 前端错过启动阶段的请求；希望应用立即
-运行时可添加 `--no-wait`。
+CLI 启动 Node Inspector 时会等 DevTools 连接后再运行应用入口。加 `--no-wait`
+可以立即运行，加 `--open` 可以自动打开 DevTools。
 
 ESM 和 CommonJS 应用也可以使用库 API：
 
@@ -80,6 +83,7 @@ registration.ready.then(({ mode, target }) => {
 
 :::
 
-浏览器打开行为需要显式启用，target 端口默认由操作系统分配。完整配置见
+库调用默认打开 DevTools，在 macOS 上会指定 Google Chrome。需要只捕获时，
+设为 `devtools.open: false`。完整配置见
 [选项](./options.md) 和
 [v1 到 v2 迁移指南](https://github.com/GrinZero/node-network-devtools/blob/main/docs/v2-migration.md)。

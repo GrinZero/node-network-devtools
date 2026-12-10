@@ -1,102 +1,86 @@
 # Node Network Devtools
 
-在标准 Chrome DevTools Network 面板中查看 Node.js 发出的网络请求。
+在 Chrome DevTools 的 **Network（网络）** 面板里查看 Node.js 应用发出的请求。
 
 [English](README.md) | 简体中文
 
-v2 提供两个互斥、完整的后端：
+[![npm 下载量](https://img.shields.io/npm/dm/node-network-devtools?label=npm%20downloads)](https://www.npmjs.com/package/node-network-devtools)
 
-- **Native**：直接连接 Node 实验性的 Network Inspector，不修改应用网络 API。
-- **Legacy**：通过项目自有的标准 CDP Target，捕获 HTTP/HTTPS、Fetch、可选
-  Undici、WebSocket 帧和 SSE 消息。
+## 选 V1 还是 V2
 
-运行时只拥有调试 Target，不拥有 Chrome 进程。打开浏览器必须显式选择；端口默认
-交给操作系统分配；Legacy 应用传输已从旧的 5270 WebSocket/锁文件改为隔离的子进程
-IPC。
+| 你的项目                                                      | 适用版本                                                                                                                                  |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 新接入，或想升级使用 CLI、会话录制、HAR 导出、请求回放或 Mock | 用 **V2**，要求 Node.js ≥18.18。可以从 CLI 启动，也可以沿用项目里的 `register()`。                                                        |
+| 已用 V1，暂时依赖原来的启动行为和固定端口桥接                 | 用 `node-network-devtools@1` 继续留在 **V1**，用法见 [V1 README](https://github.com/GrinZero/node-network-devtools/tree/v1.0.30#readme)。 |
 
-## 快速开始
+## V2 快速开始
+
+在应用目录里安装 V2，把 Node.js 入口文件传给 `nnd dev`。这条接入路径无需在业务
+源码里调用 `register()`。
 
 ```bash
-npm install --save-dev node-network-devtools
+npm install -D node-network-devtools@2
+npx nnd dev src/app.js
+```
 
-# 不改业务源码直接启动并打开 DevTools
-npx nnd dev --open src/app.js
+把终端输出的 `devtools://devtools/bundled/inspector.html?…` 地址粘贴到 Chrome
+地址栏。在 DevTools 里切到 **Network（网络）**，然后在应用里触发一个出站请求。
+点击请求查看 Headers、Payload 或 Response，具体内容取决于当前后端的能力。
 
-# 查看当前 Node 与后端的真实能力
+如果入口是 TypeScript，先装 `tsx`。应用自己的参数放在 `--` 后面。
+
+```bash
+npm install -D tsx
+npx nnd dev --runner tsx src/app.ts -- --port 3000
+```
+
+CLI 启动 Node Inspector 时，默认等待 DevTools 连接后再执行应用入口。加
+`--no-wait` 可以立即启动，加 `--open` 可以自动打开调试页面。macOS 上会指定
+Google Chrome 打开。
+
+## V2 后端怎么选
+
+V2 每个进程使用一个后端，默认是 `auto`。
+
+| 模式     | 适用场景                                                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`   | 普通 HTTP/HTTPS 和 Fetch 请求从这里开始。Node 24.7+ 上，如果 Inspector 满足所需能力，就优先用 Native。改用 Legacy 时会报告原因。                |
+| `legacy` | 想沿用 V1 的捕获方式，或要看请求体、WebSocket 消息、Fetch 的 SSE 消息，或使用 Mock。支持 Node 18.18 起的运行环境，也可按需拦截 `undici.fetch`。 |
+| `native` | 希望保留原有网络 API，通过 Node 实验性的 Network Inspector 捕获。实际能力取决于 Node 版本。CLI 会加上所需启动参数，能力不足时会报错。           |
+
+```bash
 npx nnd doctor --json
+npx nnd dev --mode legacy src/app.js
 ```
 
-库 API：
+用 `doctor` 查看当前运行时的能力和选择结果。需要 HTTP/2 时，用 22.x 中的
+Node 22.20 或更新版本，显式选择 Native。详见
+[完整能力表](packages/network-debugger/README.md#backend-capabilities)。
 
-```ts
-import { register } from 'node-network-devtools'
+## 沿用 V1 的接入方式
 
-const registration = register({
-  mode: 'auto',
-  requiredCapabilities: ['responseBody'],
-  inspector: { host: '127.0.0.1', port: 0 },
-  devtools: { open: false }
-})
+应用照原来的命令启动，`register()` 仍会自动打开 DevTools，返回的
+`unregister()` 仍可用于清理。
 
-const ready = await registration.ready
-console.log(ready.mode, ready.target, ready.capabilities, ready.fallbackReason)
+```js
+// 放在应用入口，确保在发出请求前注册。
+const { register } = require('node-network-devtools')
+const unregister = register()
 
-await registration.openDevtools()
-await registration.dispose()
+// 在应用退出流程里调用 unregister()。
 ```
 
-为了兼容 v1，返回值仍然可以直接调用：`const unregister = register();
-unregister()`。
+ESM 可以用 `import { register } from 'node-network-devtools'`。希望只开始捕获时，
+传入 `devtools: { open: false }`。新代码可以等待
+`unregister.ready` 获取 `target.devtoolsFrontendUrlCompat` 或
+`target.devtoolsFrontendUrl`，退出时用 `await unregister.dispose()` 等待清理完成。
 
-## 能力概览
-
-| 能力                          | Native                 | Legacy |
-| ----------------------------- | ---------------------- | ------ |
-| HTTP / HTTPS / Fetch 生命周期 | 取决于 Node 版本       | 支持   |
-| HTTP/2                        | 仅 Node 22.20+（22.x） | 不支持 |
-| 响应 Body                     | 取决于 Node 版本       | 支持   |
-| 请求 Body                     | 不声明支持             | 支持   |
-| WebSocket 生命周期 / 帧       | 仅生命周期             | 支持   |
-| SSE 消息                      | 不支持                 | 支持   |
-| 请求/响应 Mock                | 不支持                 | 支持   |
-
-Native 能力根据实际 Node 版本和 Inspector 方法探测。强制 Native 时缺少能力会直接
-失败；Auto 改用 Legacy 时会返回结构化原因，不会静默降级。
-
-Native HTTP/2 采用保守白名单：仅 Node 22.20+ 的 22.x 版本声明支持。Node 22.22.3
-已通过非空 h2c 生命周期实测；Node 24.16.0 与 26.8.1 在通过 `setEncoding()` 消费
-非空响应时，会触发上游实验性 Inspector 的 `Missing dataLength` 崩溃。其他及未来
-大版本在独立验证前一律报告为不支持；Legacy 也不捕获 HTTP/2。
-
-## Session、HAR 与 Replay
-
-两个后端都可以持久化 Network Session、外置保存响应 Body、导出 HAR 1.2、关联已有
-`traceparent`，并回放请求：
-
-```ts
-const registration = register({
-  session: { directory: '.nnd/sessions/run-001', har: true }
-})
-
-await registration.ready
-// 执行业务请求
-await registration.dispose()
-```
-
-```bash
-npx nnd replay --dry-run --json .nnd/sessions/run-001
-npx nnd replay capture.har
-```
-
-Mock 明确只属于 Legacy。Auto 配置 `legacy.mock` 时会选择 Legacy；强制 Native 会返回
-`NND_NATIVE_MOCK_CONFLICT`。
+如果没有指定模式，旧的顶层 `intercept` 和 `serverPort` 仍会选择 Legacy。
+`autoOpenDevtool` 仍映射到 `devtools.open`。V2 默认分配空闲调试端口，应用侧桥接
+改用子进程 IPC。选项迁移见 [V1 到 V2 迁移指南](docs/v2-migration.md)。
 
 ## 文档
 
-- [npm 包完整用法](packages/network-debugger/README.md)
-- [v1 到 v2 迁移说明](docs/v2-migration.md)
-- [v2 架构、Plan 与验收证据](docs/v2-implementation-plan.md)
-
-发布包要求 Node.js `>=18.18`。Node 18/20 虽已 EOL，仍保留迁移兼容测试；新项目建议
-使用仍在维护的 Node 版本。`undici@^6` 是 peer dependency，确保选择 Legacy
-Undici 捕获时修改的是应用使用的同一个包实例。
+- [npm 包指南，含配置、Session、HAR、回放与 Mock](packages/network-debugger/README.md)
+- [V2 架构与验收证据](docs/v2-implementation-plan.md)
+- [MIT 许可证](LICENSE)

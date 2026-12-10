@@ -90,7 +90,7 @@ export async function runCli(
       spawn: options.spawn,
       stderr,
       signals: options.signals,
-      openInspector: options.openInspector,
+      discoverTarget: options.discoverTarget,
       openTarget: options.openTarget
     })
   } catch (error) {

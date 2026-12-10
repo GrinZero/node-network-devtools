@@ -45,8 +45,8 @@ required value.
 
 ## `devtools`
 
-- `open`: whether library registration explicitly opens the returned target;
-  defaults to `false`.
+- `open` controls browser opening after library registration is ready and
+  defaults to `true`. The CLI uses `--open` to request browser opening.
 
 The backend never owns or kills the resulting browser process.
 

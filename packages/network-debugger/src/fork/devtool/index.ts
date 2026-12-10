@@ -315,14 +315,15 @@ export class DevtoolServer extends BaseDevtoolServer implements IDevtoolServer {
     const authority = `${this.host}:${address.port}`
     const webSocketDebuggerUrl = `ws://${authority}${this.webSocketPath}`
     const frontendQuery = `${authority}${this.webSocketPath}`
+    const devtoolsFrontendUrl = `devtools://devtools/bundled/inspector.html?experiments=true&v8only=true&ws=${frontendQuery}`
     return {
       id: this.targetId,
       title: this.title,
       type: 'node',
       url: process.argv[1] ? `file://${process.argv[1]}` : '',
       webSocketDebuggerUrl,
-      devtoolsFrontendUrl: `devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws=${frontendQuery}`,
-      devtoolsFrontendUrlCompat: `devtools://devtools/bundled/inspector.html?experiments=true&v8only=true&ws=${frontendQuery}`,
+      devtoolsFrontendUrl,
+      devtoolsFrontendUrlCompat: devtoolsFrontendUrl,
       discoveryUrl: `http://${authority}/json/list`
     }
   }
@@ -542,6 +543,10 @@ export class DevtoolServer extends BaseDevtoolServer implements IDevtoolServer {
     (params: Record<string, unknown>) => BuiltinResult | Promise<BuiltinResult>
   > {
     const noopMethods = [
+      // The Legacy connection represents one Node target with no children.
+      'Target.setAutoAttach',
+      'Target.setDiscoverTargets',
+      'Target.setRemoteLocations',
       'Network.setCacheDisabled',
       'Network.setBypassServiceWorker',
       'Network.setExtraHTTPHeaders',

@@ -3,12 +3,11 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFile } from 'node:fs/promises'
 import http from 'node:http'
-import { createRequire } from 'node:module'
 import test from 'node:test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { installPackedPackage, removePackedInstallation } from './packed-package.mjs'
+import { installPackedPackage, loadControllerWebSocket, removePackedInstallation } from './packed-package.mjs'
 
 const TEST_TIMEOUT_MS = 120_000
 const IO_TIMEOUT_MS = 10_000
@@ -292,8 +291,7 @@ test(
   { timeout: TEST_TIMEOUT_MS },
   async () => {
     const installation = await installPackedPackage('nnd-legacy-runtime-')
-    const consumerRequire = createRequire(join(installation.root, 'consumer.cjs'))
-    const WebSocket = consumerRequire('ws')
+    const WebSocket = loadControllerWebSocket(installation)
     const fixture = join(installation.root, 'legacy-runtime-consumer.cjs')
     await copyFile(join(FIXTURE_DIRECTORY, 'legacy-runtime-consumer.cjs'), fixture)
 

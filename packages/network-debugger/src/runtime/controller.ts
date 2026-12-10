@@ -55,7 +55,9 @@ let activeRegistration: ActiveRegistration | undefined
 
 function normalizeOptions(options: RegisterOptions = {}): NormalizedOptions {
   const diagnostics: Diagnostic[] = []
-  const mode = options.mode ?? options.adapter ?? 'auto'
+  // v1 callers using these options expect the Legacy hooks or CDP port.
+  const usesV1CaptureOptions = options.intercept !== undefined || options.serverPort !== undefined
+  const mode = options.mode ?? options.adapter ?? (usesV1CaptureOptions ? 'legacy' : 'auto')
   if (!['auto', 'native', 'legacy'].includes(mode)) {
     throw new RuntimeRegistrationError('NND_INVALID_MODE', `Unknown adapter mode: ${mode}.`, {
       mode
@@ -131,7 +133,7 @@ function normalizeOptions(options: RegisterOptions = {}): NormalizedOptions {
       port: options.inspector?.port ?? 0
     },
     devtools: {
-      open: options.devtools?.open ?? options.autoOpenDevtool ?? false
+      open: options.devtools?.open ?? options.autoOpenDevtool ?? true
     },
     ...(options.session ? { session: { ...options.session } } : {}),
     legacy: {

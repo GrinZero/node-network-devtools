@@ -1,109 +1,89 @@
 # Node Network Devtools
 
-Inspect outbound Node.js traffic in the standard Chrome DevTools Network panel.
+Inspect outbound requests from a Node.js application in Chrome DevTools’ **Network** panel.
 
 English | [简体中文](README-zh_CN.md)
 
 [![npm downloads](https://img.shields.io/npm/dm/node-network-devtools?label=npm%20downloads)](https://www.npmjs.com/package/node-network-devtools)
 
-Version 2 has two mutually exclusive backends:
+## Choose a version
 
-- **Native** connects to Node's experimental Network Inspector without patching
-  application network APIs.
-- **Legacy** captures HTTP/HTTPS, Fetch, opted-in Undici, WebSocket frames, and
-  SSE through a project-owned standard CDP target.
+| Your project                                                                          | What to use                                                                                                                                                       |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New setup or upgrading to the CLI, Session recording, HAR export, replay, or Mock     | **V2** on Node.js ≥18.18. Use the CLI or keep your existing `register()` integration.                                                                             |
+| An existing V1 project that needs the original startup behavior and fixed-port bridge | Stay on **V1** with `node-network-devtools@1`. Use the [V1 README](https://github.com/GrinZero/node-network-devtools/tree/v1.0.30#readme) and upgrade when ready. |
 
-The runtime owns a target, not a Chrome process. Browser opening is explicit,
-ports default to OS assignment, and Legacy application transport uses isolated
-child-process IPC instead of the old 5270 WebSocket/lock-file design.
+## Quick start with V2
 
-## Quick start
+Install in the application directory and pass your application’s Node entry file
+to `nnd dev`. This approach works without a `register()` call in your source.
 
 ```bash
-npm install --save-dev node-network-devtools
+npm install -D node-network-devtools@2
+npx nnd dev src/app.js
+```
 
-# Zero-code startup
-npx nnd dev --open src/app.js
+Paste the `devtools://devtools/bundled/inspector.html?…` URL printed by the CLI
+into Chrome’s address bar. In DevTools, select **Network** and trigger an
+outbound request in your app. Select the request to inspect its headers,
+payload, or response, depending on the active backend.
 
-# Diagnose the actual runtime and adapter capabilities
+For a TypeScript entry point, install `tsx` and pass application arguments after `--`.
+
+```bash
+npm install -D tsx
+npx nnd dev --runner tsx src/app.ts -- --port 3000
+```
+
+When the CLI starts Node’s Inspector, it waits for DevTools before running your
+entry point. Add `--no-wait` to start immediately. Add `--open` to launch the
+DevTools page automatically. On macOS, automatic opening uses Google Chrome.
+
+## Choose a V2 backend
+
+V2 selects one backend per process. `auto` is the default.
+
+| Mode     | Use it when                                                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auto`   | Start here for ordinary HTTP/HTTPS and Fetch inspection. It prefers Native on Node 24.7+ when the Inspector provides the required capabilities and reports why it selects Legacy otherwise.                                              |
+| `legacy` | Use it for V1-style capture, request bodies, WebSocket messages, SSE messages from Fetch, or Mock. It works from Node 18.18 and can opt in to `undici.fetch` interception.                                                               |
+| `native` | Use it to inspect through Node’s experimental Network Inspector with the original networking APIs. Capture depends on the running Node version. The CLI sets the required flag and reports an error if a required capability is missing. |
+
+```bash
 npx nnd doctor --json
+npx nnd dev --mode legacy src/app.js
 ```
 
-Library usage:
+Check `doctor` for the available capabilities and selection details. For HTTP/2,
+use explicit Native mode on Node 22.20+ within the 22.x line. See the
+[full capability table](packages/network-debugger/README.md#backend-capabilities).
 
-```ts
-import { register } from 'node-network-devtools'
+## Keep your existing V1 integration
 
-const registration = register({
-  mode: 'auto',
-  requiredCapabilities: ['responseBody'],
-  inspector: { host: '127.0.0.1', port: 0 },
-  devtools: { open: false }
-})
+An existing `register()` call still opens DevTools automatically with your
+regular app start command. The return value remains callable for cleanup.
 
-const ready = await registration.ready
-console.log(ready.mode, ready.target, ready.capabilities, ready.fallbackReason)
+```js
+// At the start of the application entry, before outbound traffic.
+const { register } = require('node-network-devtools')
+const unregister = register()
 
-await registration.openDevtools()
-await registration.dispose()
+// Call unregister() during application shutdown.
 ```
 
-The handle remains callable for v1 compatibility: `const unregister =
-register(); unregister()`.
+ES modules use `import { register } from 'node-network-devtools'`.
+Use `devtools: { open: false }` to start without opening the browser.
+For new code, await `unregister.ready` and use `target.devtoolsFrontendUrlCompat`
+or `target.devtoolsFrontendUrl` to attach manually. Call
+`await unregister.dispose()` during shutdown to wait for cleanup.
 
-## Capability summary
-
-| Capability                     | Native                  | Legacy |
-| ------------------------------ | ----------------------- | ------ |
-| HTTP / HTTPS / Fetch lifecycle | Runtime-dependent       | Yes    |
-| HTTP/2                         | Node 22.20+ (22.x only) | No     |
-| Response bodies                | Runtime-dependent       | Yes    |
-| Request bodies                 | Not advertised          | Yes    |
-| WebSocket lifecycle / frames   | Lifecycle only          | Yes    |
-| SSE messages                   | No                      | Yes    |
-| Request/response Mock          | No                      | Yes    |
-
-Native values are probed from the running Node version and Inspector methods.
-Forced Native fails if requirements are missing; Auto returns a structured
-reason whenever it uses Legacy.
-
-Native HTTP/2 is conservatively allowlisted only for Node 22.20+ releases in
-the 22.x line. A non-empty h2c lifecycle passed on Node 22.22.3, while consuming
-a non-empty response with `setEncoding()` crashes the upstream experimental
-Inspector on Node 24.16.0 and 26.8.1 with `Missing dataLength`. Other and future
-majors remain reported as unsupported until independently verified; Legacy does
-not capture HTTP/2.
-
-## Session workflow
-
-Both backends support persistent Network sessions, external response bodies,
-HAR 1.2 export, traceparent correlation, and replay:
-
-```ts
-const registration = register({
-  session: { directory: '.nnd/sessions/run-001', har: true }
-})
-
-await registration.ready
-// run application traffic
-await registration.dispose()
-```
-
-```bash
-npx nnd replay --dry-run --json .nnd/sessions/run-001
-npx nnd replay capture.har
-```
-
-Mock is intentionally Legacy-only. Auto selects Legacy when `legacy.mock` rules
-are configured; forced Native reports `NND_NATIVE_MOCK_CONFLICT`.
+Top-level `intercept` and `serverPort` still select Legacy when no mode is
+specified. `autoOpenDevtool` still maps to `devtools.open`. V2 assigns a free
+target port by default and uses child-process IPC in place of the old bridge
+port. See the [V1 to V2 migration guide](docs/v2-migration.md).
 
 ## Documentation
 
-- [npm package guide](packages/network-debugger/README.md)
-- [v1 to v2 migration](docs/v2-migration.md)
-- [v2 architecture and implementation evidence](docs/v2-implementation-plan.md)
-
-The package requires Node.js `>=18.18`. Node 18 and 20 remain compatibility
-lanes for migrations despite being EOL; maintained Node releases are preferred.
-`undici@^6` remains a peer dependency so opt-in Legacy interception can patch
-the application's package instance.
+- [Package guide for configuration, Session, HAR, replay, and Mock](packages/network-debugger/README.md)
+- [V2 architecture and test evidence](docs/v2-implementation-plan.md)
+- [MIT license](LICENSE)

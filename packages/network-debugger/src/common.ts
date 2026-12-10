@@ -116,8 +116,8 @@ export interface RegisterOptions {
   /** Settings used when a Node Inspector target must be created. */
   inspector?: InspectorTargetOptions
 
-  /** Frontend behavior is opt-in and independent from target ownership. */
   devtools?: {
+    /** Open DevTools when library registration is ready. Defaults to `true`. */
     open?: boolean
   }
 
@@ -152,7 +152,7 @@ export interface RegisterOptions {
   serverPort?: number
 
   /**
-   * @deprecated Use `devtools.open`. Defaults to `false`.
+   * @deprecated Use `devtools.open`. Defaults to `true`.
    */
   autoOpenDevtool?: boolean
 

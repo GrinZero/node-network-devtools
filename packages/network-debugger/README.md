@@ -1,14 +1,18 @@
 # Node Network Devtools
 
-Inspect outbound Node.js network traffic with the standard Chrome DevTools
-Network panel. Version 2 provides two complete, mutually exclusive backends:
+Inspect outbound Node.js network traffic in Chrome DevTools’ Network panel.
+V2 adds the `nnd` CLI, Session recording, HAR export, replay, and Mock while
+keeping the V1 `register()` entry point. For an app pinned to `node-network-devtools@1`,
+see the [V1 README](https://github.com/GrinZero/node-network-devtools/tree/v1.0.30#readme).
 
-- **Native** connects DevTools directly to Node's experimental Network Inspector.
-- **Legacy** captures outbound APIs in-process and exposes a standard CDP target
-  through an isolated child-process bridge.
+V2 selects one backend per process.
 
-The runtime owns a debuggable target, not a Chrome process. Opening DevTools is
-explicit and disposal never kills a browser.
+- **Auto** (default) prefers Native on Node 24.7+ when the Inspector meets the
+  required capabilities, and otherwise reports why it selects Legacy.
+- **Native** connects directly to Node’s experimental Network Inspector and
+  leaves the application’s networking APIs intact.
+- **Legacy** preserves V1-style inspection and provides request bodies,
+  WebSocket frames, SSE messages from Fetch, and Mock.
 
 ## Requirements
 
@@ -24,27 +28,33 @@ explicit and disposal never kills a browser.
 ## Install
 
 ```bash
-npm install --save-dev node-network-devtools
+npm install -D node-network-devtools@2
 ```
 
 ## Zero-code CLI
 
 ```bash
-# Start a target and wait for a debugger before running the entry point.
 npx nnd dev src/app.js
+```
 
-# Open the target explicitly.
-npx nnd dev --open src/app.js
+Paste the printed `devtools://devtools/bundled/inspector.html?…` URL into Chrome’s
+address bar. Open **Network** and trigger an outbound request in the app.
+When the CLI starts Node Inspector, attach DevTools to resume your entry point,
+or add `--no-wait` to start immediately. Add `--open` to launch DevTools
+automatically. On macOS, automatic opening uses Google Chrome.
 
-# Start immediately, use tsx, or force a backend.
-npx nnd dev --no-wait --runner tsx --mode legacy src/app.ts
-
-# Machine-readable environment and selection diagnostics.
+```bash
+npm install -D tsx
+npx nnd dev --runner tsx src/app.ts -- --port 3000
 npx nnd doctor --json
 ```
 
-`nnd dev` supports CJS, ESM, tsx, compiled Nest-style applications, application
-arguments, signals, and watch restarts without a source-code registration edit.
+`nnd dev` accepts CJS, ESM, and TypeScript entry points, including compiled Nest
+applications. Use `--watch` to restart on changes. Use the CLI on an application
+entry without a `register()` call.
+
+With Native `--watch`, Node 24.14.0 can replace the default port `0` with `9229`.
+The restart flow with a dynamically assigned port was verified on Node 24.16.0.
 
 ## Library API
 
@@ -61,16 +71,24 @@ const registration = register({
 const ready = await registration.ready
 console.log(ready.mode, ready.target, ready.capabilities, ready.fallbackReason)
 
-await registration.openDevtools()
+// Start your application here. Dispose in its shutdown handler.
 await registration.dispose()
 ```
 
-The returned handle remains callable for v1 compatibility:
+Existing V1 applications can keep their usual start command, automatic DevTools
+opening, and callable cleanup.
 
 ```ts
 const unregister = register()
-unregister()
+// Call unregister() during shutdown.
 ```
+
+Set `mode: 'legacy'` for the V1 capture behavior. Library calls default to
+`devtools.open: true`. Set `devtools.open: false` to capture without opening a
+browser. The old `autoOpenDevtool` spelling still works. If no mode is explicit,
+V1’s top-level `intercept` and `serverPort` options select
+Legacy so their settings apply. The old `port` option is accepted for migration
+because application traffic now reaches the target over child-process IPC.
 
 Equal repeated registrations return the same handle. A conflicting concurrent
 registration fails with `NND_ALREADY_REGISTERED`.

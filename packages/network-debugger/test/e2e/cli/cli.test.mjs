@@ -222,6 +222,7 @@ test(
     const cli = startCli(['dev', '--open', ESM_FIXTURE], {
       nodeArgs: ['--require', FRONTEND_OPEN_HOOK],
       env: cleanCliEnvironment({
+        NND_BROWSER_PATH: 'system',
         NND_E2E_FRONTEND_RUNNER: FRONTEND_CDP_RUNNER,
         NND_E2E_FRONTEND_RECORD: frontendRecord
       })
@@ -266,7 +267,7 @@ test(
       .map((line) => JSON.parse(line))
     assert.equal(opened.length, 1, `authoritative target opened ${opened.length} times`)
     assert.equal(opened[0].webSocketDebuggerUrl, ready.target.webSocketDebuggerUrl)
-    assert.match(opened[0].frontendUrl, /^devtools:\/\//)
+    assert.equal(new URL(opened[0].frontendUrl).pathname, '/bundled/inspector.html')
   }
 )
 

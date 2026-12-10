@@ -486,6 +486,31 @@ describe('core register compatibility API', () => {
     expect(https.request).toBe(originalHttpsRequest)
   })
 
+  test('v1 capture options select Legacy even on a Native-capable runtime', async () => {
+    mocks.nativeProbe.mockImplementation(nativeAvailableProbe)
+
+    const unregister = register({ serverPort: 8081, intercept: { fetch: false } })
+    const ready = await unregister.ready
+
+    expect(ready.mode).toBe('legacy')
+    expect(new URL(ready.target.webSocketDebuggerUrl).port).toBe('8081')
+    expect(mocks.proxyFetch).not.toHaveBeenCalled()
+    expect(mocks.nativeStart).not.toHaveBeenCalled()
+
+    unregister()
+    await unregister.dispose()
+    expect(http.request).toBe(originalHttpRequest)
+  })
+
+  test('an explicit v2 mode takes precedence over v1 capture options', async () => {
+    mocks.nativeProbe.mockImplementation(nativeAvailableProbe)
+
+    const registration = register({ mode: 'auto', serverPort: 8081 })
+
+    await expect(registration.ready).resolves.toMatchObject({ mode: 'native' })
+    expect(mocks.mainProcessConstructorCalls).toHaveLength(0)
+  })
+
   test('legacy namespaced options also activate configured interceptors', async () => {
     const handle = register({
       mode: 'legacy',
@@ -563,8 +588,15 @@ describe('core register compatibility API', () => {
     expect(mocks.mainProcessDispose).toHaveBeenCalledOnce()
   })
 
-  test('browser opening defaults to false and remains explicitly callable', async () => {
-    const handle = register({ mode: 'legacy' })
+  test('register() opens DevTools on readiness like V1', async () => {
+    const handle = register()
+    const ready = await handle.ready
+
+    expect(mocks.openDevtoolsTarget).toHaveBeenCalledExactlyOnceWith(ready.target)
+  })
+
+  test('supports disabling automatic opening while keeping manual opening available', async () => {
+    const handle = register({ mode: 'legacy', devtools: { open: false }, autoOpenDevtool: true })
     const ready = await handle.ready
 
     expect(mocks.mainProcessConstructorCalls[0]).toMatchObject({ autoOpenDevtool: false })

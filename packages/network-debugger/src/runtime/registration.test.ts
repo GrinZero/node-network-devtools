@@ -124,4 +124,32 @@ describe('RegistrationHandle', () => {
     expect(adapterSession.dispose).toHaveBeenCalledOnce()
     expect(unsubscribe).toHaveBeenCalledOnce()
   })
+
+  test('skips automatic browser opening if unregistered before readiness', async () => {
+    const openTarget = vi.fn()
+    const handle = createRegistrationHandle({
+      session: Promise.resolve(session()),
+      openTarget,
+      openOnReady: true
+    })
+
+    handle()
+    await handle.dispose()
+    expect(openTarget).not.toHaveBeenCalled()
+  })
+
+  test('keeps capture ready when automatic browser opening fails', async () => {
+    const handle = createRegistrationHandle({
+      session: Promise.resolve(session()),
+      openTarget: vi.fn().mockRejectedValue(new Error('No browser handler')),
+      openOnReady: true
+    })
+
+    const ready = await handle.ready
+    expect(handle.status().state).toBe('ready')
+    expect(ready.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'NND_FRONTEND_OPEN_FAILED', level: 'warn' })
+    )
+    await handle.dispose()
+  })
 })

@@ -6,6 +6,10 @@
 
 [![npm 下载量](https://img.shields.io/npm/dm/node-network-devtools?label=npm%20downloads)](https://www.npmjs.com/package/node-network-devtools)
 
+运行 `npx nnd dev src/app.js` 即可查看请求，无需修改应用代码。V2 可在运行时支持的情况下使用 Node.js 原生检查器。要查看 WebSocket 帧、Fetch 的 SSE 消息或模拟响应，可加上 `--mode legacy`。[查看各版本支持的功能](packages/network-debugger/README.md#backend-capabilities)。
+
+**项目与 Node.js 的关系**　维护者 [GrinZero](https://github.com/GrinZero) 为 Node.js 网络检查器贡献了两项改动。[Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) 修复了绝对 URL 显示错误，[Node 27 Alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) 增加了内置 HTTP 客户端的文本请求体查看能力。[查看真实 DevTools 测试记录](docs/test-evidence/v2/devtools-fixes/README.md)。
+
 ## 选 V1 还是 V2
 
 | 你的项目                                                      | 适用版本                                                                                                                                  |

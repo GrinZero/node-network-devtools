@@ -6,6 +6,10 @@ English | [简体中文](README-zh_CN.md)
 
 [![npm downloads](https://img.shields.io/npm/dm/node-network-devtools?label=npm%20downloads)](https://www.npmjs.com/package/node-network-devtools)
 
+Run `npx nnd dev src/app.js` to inspect requests without editing your app. V2 can use Node’s native inspector when available. For WebSocket frames, Fetch SSE messages, or mock responses, use `--mode legacy`. [See what works on each runtime](packages/network-debugger/README.md#backend-capabilities).
+
+**Upstream work.** Maintainer [GrinZero](https://github.com/GrinZero) contributed two Node.js Network Inspector changes that affect what you see in DevTools. [Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) fixed absolute URLs, and [Node 27 alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) added text request bodies for built-in HTTP clients. [See the DevTools test matrix](docs/test-evidence/v2/devtools-fixes/README.md).
+
 ## Choose a version
 
 | Your project                                                                          | What to use                                                                                                                                                       |

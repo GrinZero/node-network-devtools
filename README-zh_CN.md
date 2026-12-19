@@ -8,7 +8,7 @@
 
 运行 `npx nnd dev src/app.js` 即可查看请求，无需修改应用代码。V2 可在运行时支持的情况下使用 Node.js 原生检查器。要查看 WebSocket 帧、Fetch 的 SSE 消息或模拟响应，可加上 `--mode legacy`。[查看各版本支持的功能](packages/network-debugger/README.md#backend-capabilities)。
 
-**项目与 Node.js 的关系**　维护者 [GrinZero](https://github.com/GrinZero) 为 Node.js 网络检查器贡献了两项改动。[Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) 修复了绝对 URL 显示错误，[Node 27 Alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) 增加了内置 HTTP 客户端的文本请求体查看能力。[查看真实 DevTools 测试记录](docs/test-evidence/v2/devtools-fixes/README.md)。
+**从工具到上游**　维护者 GrinZero 在 Node.js 首个原生网络检查 PR 中分享了这个工具的设计，后来亲自把其中的请求体查看能力带进了 Node.js 核心。[Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) 修复了绝对 URL 显示错误，[Node 27 Alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) 增加了内置 HTTP 客户端的文本请求体查看能力。[查看真实 DevTools 测试记录](docs/test-evidence/v2/devtools-fixes/README.md)。 [查看原生实现的设计讨论与版本记录](#从独立工具到-nodejs-原生检查器)
 
 ## 选 V1 还是 V2
 
@@ -88,3 +88,9 @@ ESM 可以用 `import { register } from 'node-network-devtools'`。希望只开�
 - [npm 包指南，含配置、Session、HAR、回放与 Mock](packages/network-debugger/README.md)
 - [V2 架构与验收证据](docs/v2-implementation-plan.md)
 - [MIT 许可证](LICENSE)
+
+## 从独立工具到 Node.js 原生检查器
+
+2024 年 6 月，GrinZero [向 Node.js 诊断工作组展示了这个工具](https://github.com/nodejs/diagnostics/issues/75#issuecomment-2148974505)。早期版本在应用层拦截 HTTP 请求，通过 Chrome DevTools 协议把它们送到 Network 面板。三周后，Node.js 首个原生实现 PR 开始讨论，GrinZero [分享了请求体采集和调用来源追踪的设计](https://github.com/nodejs/node/pull/53593#issuecomment-2191963009)，并[受邀继续提供反馈](https://github.com/nodejs/node/pull/53593#issuecomment-2194004312)。
+
+原生检查器可以直接在运行时获取数据。GrinZero [后来提交的改动](https://github.com/nodejs/node/commit/57ec13bc10)把两个时点分开处理。创建请求时保存调用栈，等到确定有没有请求体时再通知 DevTools。即使应用稍后才写入数据，开发者仍能看到发起请求的代码位置。

@@ -8,7 +8,7 @@ English | [简体中文](README-zh_CN.md)
 
 Run `npx nnd dev src/app.js` to inspect requests without editing your app. V2 can use Node’s native inspector when available. For WebSocket frames, Fetch SSE messages, or mock responses, use `--mode legacy`. [See what works on each runtime](packages/network-debugger/README.md#backend-capabilities).
 
-**Upstream work.** Maintainer [GrinZero](https://github.com/GrinZero) contributed two Node.js Network Inspector changes that affect what you see in DevTools. [Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) fixed absolute URLs, and [Node 27 alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) added text request bodies for built-in HTTP clients. [See the DevTools test matrix](docs/test-evidence/v2/devtools-fixes/README.md).
+**Upstream work.** GrinZero shared this tool’s design on the first Node.js network inspection PR and later implemented HTTP request body inspection in Node.js core. [Node 26.1.0](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V26.md#L3408) fixed absolute URLs, and [Node 27 alpha](https://github.com/nodejs/node/blob/e3f4eb22b868d343fac2114f60da3f41755fbe21/doc/changelogs/CHANGELOG_V27.md#L125) added text request bodies for built-in HTTP clients. [See the DevTools test matrix](docs/test-evidence/v2/devtools-fixes/README.md). [Design discussion and Node.js releases](#from-this-tool-to-nodejs-core)
 
 ## Choose a version
 
@@ -91,3 +91,9 @@ port. See the [V1 to V2 migration guide](docs/v2-migration.md).
 - [Package guide for configuration, Session, HAR, replay, and Mock](packages/network-debugger/README.md)
 - [V2 architecture and test evidence](docs/v2-implementation-plan.md)
 - [MIT license](LICENSE)
+
+## From this tool to Node.js core
+
+In June 2024, GrinZero [shared this tool with the Node.js Diagnostics Working Group](https://github.com/nodejs/diagnostics/issues/75#issuecomment-2148974505). It intercepted HTTP calls in the app and sent events to Chrome DevTools over CDP. Three weeks later, GrinZero [described request body capture and initiator tracking](https://github.com/nodejs/node/pull/53593#issuecomment-2191963009) on the first native implementation PR. [The author invited further feedback](https://github.com/nodejs/node/pull/53593#issuecomment-2194004312).
+
+Node.js can capture this information inside the runtime. [GrinZero’s later patch](https://github.com/nodejs/node/commit/57ec13bc10) saves the call stack when a request is created and notifies DevTools once the presence of a body is known. That lets developers trace a request back to its origin even if the app writes its body later.
